@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>음성 파일 요약</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; background: #fff; color: #111; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 16px 16px 40px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 6px 0 14px; border-bottom: 1px solid #e5e5e5; }
+  header h1 { font-size: 22px; font-weight: 700; }
+  .small-btn { background: #f2f2f2; border: 1px solid #d9d9d9; color: #111; border-radius: 8px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
+  .notice { background: #f7f7f7; border: 1px solid #e5e5e5; border-radius: 10px; padding: 12px; font-size: 13px; line-height: 1.6; color: #333; margin: 14px 0; }
+  .drop { border: 2px dashed #bbb; border-radius: 14px; padding: 34px 16px; text-align: center; margin: 18px 0 12px; cursor: pointer; background: #fcfcfc; }
+  .drop.over { border-color: #111; background: #f2f2f2; }
+  .drop .big { font-size: 19px; font-weight: 700; margin-bottom: 8px; }
+  .drop .sub { font-size: 14px; color: #555; line-height: 1.6; }
+  .file-info { border: 1px solid #e5e5e5; border-radius: 10px; padding: 13px 14px; margin: 12px 0; font-size: 14px; line-height: 1.7; word-break: break-all; }
+  audio { width: 100%; margin-top: 8px; }
+  .mode { display: flex; gap: 10px; margin: 14px 0; }
+  .mode button { flex: 1; padding: 13px 6px; font-size: 14px; line-height: 1.5; border-radius: 10px; border: 1px solid #d9d9d9; background: #fff; cursor: pointer; color: #111; }
+  .mode button.on { background: #111; color: #fff; border-color: #111; font-weight: 700; }
+  .mode button small { display: block; font-weight: 400; opacity: .75; }
+  #startBtn { width: 100%; padding: 17px 0; font-size: 17px; font-weight: 700; border: none; border-radius: 12px; background: #111; color: #fff; cursor: pointer; }
+  #startBtn:disabled { background: #ccc; cursor: default; }
+  .progress-wrap { margin: 16px 0; }
+  .bar { height: 12px; background: #eee; border-radius: 999px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0%; background: #111; transition: width .3s; }
+  #progressText { font-size: 14px; color: #333; margin-top: 9px; line-height: 1.6; text-align: center; }
+  .row-btns { display: flex; gap: 10px; margin: 14px 0 6px; }
+  .row-btns button { flex: 1; padding: 14px 0; font-size: 15px; background: #f2f2f2; border: 1px solid #d9d9d9; border-radius: 10px; cursor: pointer; color: #111; }
+  h2.section { font-size: 16px; margin: 24px 0 10px; }
+  .empty { color: #777; font-size: 14px; padding: 18px 0; text-align: center; border: 1px dashed #d9d9d9; border-radius: 10px; line-height: 1.6; }
+  .item { border: 1px solid #e5e5e5; border-radius: 10px; padding: 13px 14px; margin-bottom: 10px; cursor: pointer; }
+  .item .t { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .item .d { font-size: 13px; color: #777; }
+  .item .s { font-size: 13px; color: #444; margin-top: 6px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hidden { display: none !important; }
+  .tabs { display: flex; gap: 8px; margin: 14px 0; }
+  .tabs button { flex: 1; padding: 11px 0; font-size: 15px; border-radius: 999px; border: 1px solid #d9d9d9; background: #fff; cursor: pointer; color: #111; }
+  .tabs button.on { background: #111; color: #fff; border-color: #111; font-weight: 700; }
+  .card { border: 1px solid #e5e5e5; border-radius: 12px; padding: 15px; margin-bottom: 12px; }
+  .card h3 { font-size: 14px; color: #555; margin-bottom: 9px; }
+  .card .body { font-size: 15px; line-height: 1.7; }
+  .card ul { padding-left: 19px; }
+  .card li { margin-bottom: 6px; }
+  .keywords span { display: inline-block; background: #f2f2f2; border: 1px solid #e0e0e0; border-radius: 999px; padding: 5px 11px; font-size: 13px; margin: 0 6px 7px 0; }
+  .none { color: #999; }
+  textarea, input[type=text] { width: 100%; border: 1px solid #d9d9d9; border-radius: 10px; padding: 12px; font-size: 15px; font-family: inherit; line-height: 1.55; }
+  textarea:focus, input:focus { outline: 2px solid #111; outline-offset: -1px; }
+  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #111; color: #fff; padding: 12px 20px; border-radius: 999px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 9; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 첫 화면: 파일 받기 -->
+  <div id="homeView">
+    <header><h1>음성 파일 요약</h1><button class="small-btn" id="pasteBtn">글자 붙여넣기</button></header>
+    <div class="notice">개인용 음성 파일 요약이에요. 음성 파일을 올리면 글자로 바꾸고 핵심 내용과 결정 사항과 할 일을 정리해 드려요.<br><b>파일 하나는 최대 3분, 하루 총길이는 최대 300분</b>까지 쓸 수 있어요. 연습이 끝나면 하루 총 30분으로 줄일 거예요. 내 깃허브에서 처리하면 휴대폰보다 빠르고, 이 기기에서 처리하면 파일이 밖으로 나가지 않아요.</div>
+    <div class="file-info" id="usageInfo"></div>
+
+    <div class="drop" id="drop">
+      <div class="big">음성 파일 고르기</div>
+      <div class="sub">여기를 눌러 파일을 고르거나<br>파일을 끌어다 놓으세요<br>mp3, m4a, wav, webm, ogg 파일</div>
+    </div>
+    <input type="file" id="fileInput" accept="audio/*,.mp3,.m4a,.wav,.webm,.ogg,.aac,.flac" class="hidden">
+    <div id="fileInfo" class="file-info hidden"></div>
+
+    <div class="mode hidden" id="modeRow">
+      <button id="modeFast">빠른 변환<small>처음 약 40메가바이트 내려받기</small></button>
+      <button id="modeAccurate" class="on">정확한 변환<small>처음 약 80메가바이트 내려받기</small></button>
+    </div>
+    <div class="mode">
+      <button id="whereGithub" class="on">내 깃허브에서 처리<small>빠름 · 개인용</small></button>
+      <button id="whereDevice">이 기기에서 처리<small>느림 · 파일이 안 나감</small></button>
+    </div>
+    <div id="githubBox" class="card">
+      <h3>내 깃허브 설정 (처음 한 번만)</h3>
+      <div class="body" style="font-size:13px;margin-bottom:10px">준비 순서: 1) 깃허브에서 <b>비공개</b> 저장소를 만들어요. 2) 그 안에 변환 프로그램과 자동 실행 설정을 넣어요(이 앱을 올릴 때 같이 준비돼요). 3) 그 저장소 하나에만 쓸 수 있는 열쇠를 만들어 아래에 넣어요.<br>열쇠는 이 기기 안에만 저장돼요. 같은 주소의 다른 페이지가 읽을 수 있는 자리라서, 권한은 이 저장소 하나로 줄인 열쇠를 쓰세요. 올린 음성 파일은 처리 뒤 지워지지만 깃허브 기록에는 흔적이 남아요. 공개 저장소면 올리지 않고 막아요.</div>
+      <input type="text" id="repoInput" placeholder="저장소 (예: sisa27757/voice-summary)" style="margin-bottom:9px">
+      <input type="password" id="tokenInput" placeholder="깃허브 열쇠" style="width:100%;border:1px solid #d9d9d9;border-radius:10px;padding:12px;font-size:15px;font-family:inherit;margin-bottom:9px">
+      <button class="small-btn" id="saveGithubBtn" style="width:100%;padding:12px 0">설정 저장하고 확인하기</button>
+      <button class="small-btn" id="clearGithubBtn" style="width:100%;padding:12px 0;margin-top:8px">열쇠 지우기</button>
+    </div>
+    <button id="startBtn" disabled>파일을 먼저 골라 주세요</button>
+    <div class="progress-wrap hidden" id="progressWrap">
+      <div class="bar"><div id="progressBar"></div></div>
+      <div id="progressText"></div>
+    </div>
+
+    <div class="row-btns hidden" id="pendingRow">
+      <button id="pendingBtn">기다리던 결과 다시 확인하기</button>
+    </div>
+    <div class="row-btns">
+      <button id="exampleBtn">예시 보기</button>
+      <button id="searchBtn">기록 검색</button>
+    </div>
+    <div id="searchBox" class="hidden" style="margin-top:12px"><input type="text" id="searchInput" placeholder="찾을 말을 입력하세요"></div>
+    <h2 class="section">내 기록</h2>
+    <div id="list"></div>
+  </div>
+
+  <!-- 결과 화면 -->
+  <div id="resultView" class="hidden">
+    <header><h1 id="resultTitle">요약 결과</h1><button class="small-btn" id="homeBtn">처음으로</button></header>
+    <div class="tabs">
+      <button data-form="meeting" class="on">회의</button>
+      <button data-form="lecture">강의</button>
+      <button data-form="counsel">상담</button>
+    </div>
+    <div class="card"><h3>한 줄 요약</h3><div class="body" id="oneLine"></div></div>
+    <div class="card"><h3 id="mainTitle">주요 내용</h3><div class="body" id="mainBody"></div></div>
+    <div class="card"><h3>결정 사항</h3><div class="body" id="decisions"></div></div>
+    <div class="card"><h3>할 일</h3><div class="body" id="todos"></div></div>
+    <div class="card"><h3>핵심 단어</h3><div class="keywords" id="keywords"></div></div>
+    <div class="card"><h3>전체 기록 (고칠 수 있어요)</h3><textarea id="fullText" rows="9"></textarea>
+      <div class="row-btns"><button id="reSummarizeBtn">고친 내용으로 다시 요약</button></div>
+    </div>
+    <div class="row-btns">
+      <button id="copyBtn">결과 복사</button>
+      <button id="downloadBtn">글자 파일 받기</button>
+      <button id="saveBtn">기록 저장</button>
+    </div>
+    <div class="notice">요약은 핵심 문장을 뽑는 방식이라 세부 내용이 빠질 수 있어요. 결정 사항과 날짜는 전체 기록과 한 번 맞춰 보세요. 저장한 기록은 이 기기의 브라우저 안에만 남아요.</div>
+  </div>
+
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ---------- 공통 ---------- */
+const $ = (id) => document.getElementById(id);
+let toastTimer = null;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+function show(view) {
+  ["homeView", "resultView"].forEach((v) => $(v).classList.toggle("hidden", v !== view));
+  window.scrollTo(0, 0);
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function fmtTime(sec) {
+  sec = Math.round(sec || 0);
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m > 0 ? m + "분 " + s + "초" : s + "초";
+}
+
+/* ---------- 저장 (이 기기 브라우저 안) ---------- */
+const STORE_KEY = "voiceFileSummaryRecords";
+function loadRecords() { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch (e) { return []; } }
+function saveRecords(list) { try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); return true; } catch (e) { toast("저장 공간이 부족해요"); return false; } }
+function renderList(filter) {
+  const list = loadRecords().filter((r) => !filter || (r.title + r.text).includes(filter));
+  const box = $("list");
+  if (!list.length) {
+    box.innerHTML = '<div class="empty">' + (filter ? "찾는 기록이 없어요." : "아직 기록이 없어요.<br>음성 파일을 올려 보거나 예시를 봐 보세요.") + "</div>";
+    return;
+  }
+  box.innerHTML = "";
+  list.forEach((r) => {
+    const div = document.createElement("div"); div.className = "item";
+    div.innerHTML = '<div class="t">' + esc(r.title) + '</div><div class="d">' + esc(r.date) + '</div><div class="s">' + esc(r.summary || r.text) + "</div>";
+    div.onclick = () => openResult(r.text, r.title);
+    const del = document.createElement("button"); del.className = "small-btn"; del.textContent = "삭제"; del.style.marginTop = "9px";
+    del.onclick = (e) => { e.stopPropagation(); saveRecords(loadRecords().filter((x) => x.id !== r.id)); renderList($("searchInput").value.trim()); toast("지웠어요"); };
+    div.appendChild(del); box.appendChild(div);
+  });
+}
+
+/* ---------- 문장 나누기와 핵심 뽑기 ---------- */
+function splitSentences(text) {
+  let parts = text.replace(/\s+/g, " ").split(/(?<=[.!?。])\s+|\n+/).map((s) => s.trim()).filter((s) => s.length >= 4);
+  if (parts.length <= 2 && text.length > 90) {
+    // 마침표가 적은 변환 결과는 쉼표와 접속 표현, 길이로 나눈다
+    parts = text.replace(/\s+/g, " ")
+      .split(/(?<=,|그리고|그래서|하지만|그런데|다음으로|마지막으로)\s+/)
+      .map((s) => s.trim()).filter((s) => s.length >= 4);
+    const out = [];
+    parts.forEach((s) => { while (s.length > 110) { out.push(s.slice(0, 110)); s = s.slice(110); } if (s) out.push(s); });
+    parts = out;
+  }
+  return parts;
+}
+const STOP = new Set("그리고 하지만 그래서 그런데 저는 제가 우리 이거 그거 저거 이게 그게 합니다 입니다 있어요 없어요 해요 돼요 같은 대한 통해 위해 오늘 내일 지금 조금 정말 너무 아주 그냥 일단 먼저 다음 이번 지난 것 수 때 등 및 또는 혹은 만약 왜냐하면 예를 들어 경우 정도 부분 내용 이야기 말씀 생각 확인 진행 관련 사용 방법".split(" "));
+const JOSA = /(에서는|에게서|으로|에서|에게|한테|까지|부터|처럼|보다|은|는|이|가|을|를|에|의|와|과|도|만|로)$/;
+function wordsOf(s) {
+  return (s.match(/[가-힣a-zA-Z0-9]{2,}/g) || [])
+    .map((w) => w.length >= 4 ? w.replace(JOSA, "") : w)
+    .filter((w) => w.length >= 2 && !STOP.has(w));
+}
+function keywordList(text, n) {
+  const freq = {};
+  wordsOf(text).forEach((w) => { freq[w] = (freq[w] || 0) + 1; });
+  return Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, n).map((e) => e[0]);
+}
+function keySentences(text, n) {
+  const sents = splitSentences(text);
+  if (sents.length <= n) { sents.best = sents[0] || ""; return sents; }
+  const freq = {};
+  wordsOf(text).forEach((w) => { freq[w] = (freq[w] || 0) + 1; });
+  const scored = sents.map((s, i) => {
+    const ws = wordsOf(s);
+    let score = ws.reduce((a, w) => a + (freq[w] || 0), 0) / Math.max(1, Math.sqrt(ws.length));
+    if (i === 0) score *= 1.25;
+    if (/\d/.test(s)) score *= 1.15;
+    if (s.length < 10) score *= 0.6;
+    return { s, i, score };
+  });
+  const top = scored.sort((a, b) => b.score - a.score).slice(0, n);
+  top.sort((a, b) => a.i - b.i);
+  const out = top.map((x) => x.s);
+  out.best = top.reduce((m, x) => x.score > m.score ? x : m, top[0]).s;
+  return out;
+}
+const DECISION_RE = /(결정|하기로|확정|합의|채택|승인|정했|정하기로|선정)/;
+const TODO_RE = /(해야|할 일|담당|준비해|준비하|보내|제출|확인해|확인하|연락|작성|검토|마무리|까지|기한|마감|부탁|요청)/;
+function pickBy(text, re, n) {
+  return splitSentences(text)
+    .filter((s) => re.test(s) && !/(안 하기로|하지 않기로|취소|보류|하지 마|필요 없)/.test(s))
+    .slice(0, n);
+}
+
+const FORM_TITLES = { meeting: "주요 내용", lecture: "강의 핵심", counsel: "상담 핵심" };
+let current = { text: "", title: "", form: "meeting" };
+
+function summarize() {
+  const text = $("fullText").value.trim();
+  current.text = text;
+  const keys = keySentences(text, 5);
+  $("oneLine").textContent = keys.best || keys[0] || "내용이 없어요.";
+  $("mainTitle").textContent = FORM_TITLES[current.form];
+  $("mainBody").innerHTML = keys.length ? "<ul>" + keys.map((s) => "<li>" + esc(s) + "</li>").join("") + "</ul>" : '<span class="none">내용이 없어요.</span>';
+  const dec = pickBy(text, DECISION_RE, 5), todo = pickBy(text, TODO_RE, 6);
+  $("decisions").innerHTML = dec.length ? "<ul>" + dec.map((s) => "<li>" + esc(s) + "</li>").join("") + "</ul>" : '<span class="none">결정으로 보이는 문장을 찾지 못했어요.</span>';
+  $("todos").innerHTML = todo.length ? "<ul>" + todo.map((s) => "<li>" + esc(s) + "</li>").join("") + "</ul>" : '<span class="none">할 일로 보이는 문장을 찾지 못했어요.</span>';
+  const kw = keywordList(text, 10);
+  $("keywords").innerHTML = kw.length ? kw.map((w) => "<span>" + esc(w) + "</span>").join("") : '<span class="none">없어요.</span>';
+  return { one: keys.best || keys[0] || "", keys, dec, todo, kw };
+}
+function openResult(text, title) {
+  current = { text: text || "", title: title || "", form: "meeting" };
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.form === "meeting"));
+  $("resultTitle").textContent = title || "요약 결과";
+  $("fullText").value = current.text;
+  summarize(); show("resultView");
+}
+function resultText() {
+  const r = summarize();
+  const lines = ["[음성 파일 요약]", "", "한 줄 요약: " + r.one, "", FORM_TITLES[current.form] + ":"];
+  r.keys.forEach((s) => lines.push("- " + s));
+  lines.push("", "결정 사항:"); (r.dec.length ? r.dec : ["없음"]).forEach((s) => lines.push("- " + s));
+  lines.push("", "할 일:"); (r.todo.length ? r.todo : ["없음"]).forEach((s) => lines.push("- " + s));
+  lines.push("", "핵심 단어: " + r.kw.join(", "), "", "전체 기록:", current.text);
+  return lines.join("\n");
+}
+
+/* ---------- 파일 받기 ---------- */
+let chosenFile = null, chosenUrl = null, mode = "accurate", busy = false, where = "github", chosenDuration = 0;
+const DAILY_LIMIT = 300 * 60; // 하루 총 300분
+function todayKey() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+function usedToday() { try { const u = JSON.parse(localStorage.getItem("voiceDailyUsage")) || {}; return u.date === todayKey() ? (u.seconds || 0) : 0; } catch (e) { return 0; } }
+function addUsage(sec) { localStorage.setItem("voiceDailyUsage", JSON.stringify({ date: todayKey(), seconds: usedToday() + Math.round(sec) })); renderUsage(); }
+function renderUsage() { const used = usedToday(); $("usageInfo").innerHTML = "오늘 쓴 음성 길이 <b>" + fmtTime(used) + "</b> · 남은 길이 <b>" + fmtTime(Math.max(0, DAILY_LIMIT - used)) + "</b> (하루 총 300분 · 이 기기 기준)"; }
+const MODELS = { fast: "Xenova/whisper-tiny", accurate: "Xenova/whisper-base" };
+
+function setFile(file) {
+  if (!file) return;
+  chosenFile = file; chosenDuration = 0;
+  if (chosenUrl) URL.revokeObjectURL(chosenUrl);
+  chosenUrl = URL.createObjectURL(file);
+  const info = $("fileInfo");
+  info.classList.remove("hidden");
+  info.innerHTML = "<b>" + esc(file.name) + "</b><br>크기 " + (file.size / 1024 / 1024).toFixed(1) + "메가바이트<span id='durText'></span><audio controls src='" + chosenUrl + "'></audio>";
+  const audio = info.querySelector("audio");
+  audio.onloadedmetadata = () => {
+    const d = $("durText");
+    if (isFinite(audio.duration)) { chosenDuration = audio.duration; if (d) d.textContent = " · 길이 " + fmtTime(audio.duration); }
+  };
+  $("startBtn").disabled = false;
+  $("startBtn").textContent = "글자로 바꾸고 요약하기";
+}
+$("drop").onclick = () => $("fileInput").click();
+$("fileInput").onchange = (e) => { setFile(e.target.files[0]); e.target.value = ""; };
+["dragover", "dragenter"].forEach((ev) => $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.remove("over"); }));
+$("drop").addEventListener("drop", (e) => setFile(e.dataTransfer.files[0]));
+$("modeFast").onclick = () => { mode = "fast"; $("modeFast").classList.add("on"); $("modeAccurate").classList.remove("on"); };
+$("modeAccurate").onclick = () => { mode = "accurate"; $("modeAccurate").classList.add("on"); $("modeFast").classList.remove("on"); };
+
+function setProgress(pct, msg) {
+  $("progressWrap").classList.remove("hidden");
+  if (pct !== null) $("progressBar").style.width = Math.max(0, Math.min(100, pct)) + "%";
+  $("progressText").textContent = msg;
+}
+
+/* 파일을 16,000헤르츠 한 채널 소리로 바꾸기 */
+async function decodeTo16k(file) {
+  const buf = await file.arrayBuffer();
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const decoded = await ctx.decodeAudioData(buf);
+  const frames = Math.ceil(decoded.duration * 16000);
+  const offline = new OfflineAudioContext(1, frames, 16000);
+  const src = offline.createBufferSource(); src.buffer = decoded; src.connect(offline.destination); src.start();
+  const rendered = await offline.startRendering();
+  try { ctx.close(); } catch (e) {}
+  return { samples: rendered.getChannelData(0), duration: decoded.duration };
+}
+
+let transcriberPromise = null, loadedModel = "";
+async function getTranscriber() {
+  const model = MODELS[mode];
+  if (transcriberPromise && loadedModel === model) return transcriberPromise;
+  loadedModel = model;
+  transcriberPromise = (async () => {
+    setProgress(2, "글자로 바꾸는 프로그램을 불러오는 중이에요. 처음 한 번은 내려받는 데 시간이 걸려요.");
+    const lib = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2");
+    return lib.pipeline("automatic-speech-recognition", model, {
+      dtype: "q8",
+      progress_callback: (p) => {
+        if (p.status === "progress" && p.total) {
+          setProgress(2 + (p.loaded / p.total) * 88, "내려받는 중이에요. " + Math.round((p.loaded / p.total) * 100) + "% (" + (p.loaded / 1024 / 1024).toFixed(0) + " / " + (p.total / 1024 / 1024).toFixed(0) + "메가바이트)");
+        } else if (p.status === "ready") {
+          setProgress(92, "준비됐어요.");
+        }
+      }
+    });
+  })();
+  return transcriberPromise;
+}
+
+$("whereGithub").onclick = () => { where = "github"; $("whereGithub").classList.add("on"); $("whereDevice").classList.remove("on"); $("githubBox").classList.remove("hidden"); $("modeRow").classList.add("hidden"); };
+$("whereDevice").onclick = () => { where = "device"; $("whereDevice").classList.add("on"); $("whereGithub").classList.remove("on"); $("githubBox").classList.add("hidden"); $("modeRow").classList.remove("hidden"); };
+function ghHeaders(token) { return { "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "Content-Type": "application/json" }; }
+function ghError(status, what) {
+  if (status === 401) return what + " 열쇠가 틀렸거나 만료됐어요. 열쇠를 다시 만들어 넣어 주세요.";
+  if (status === 403) return what + " 권한이 없어요. 열쇠 권한이 이 저장소의 내용 읽기·쓰기로 돼 있는지 확인해 주세요.";
+  if (status === 404) return what + " 저장소를 찾지 못했어요. 저장소 이름과 열쇠가 맞는지 확인해 주세요.";
+  if (status === 422) return what + " 파일이 너무 크거나 이름이 겹쳐요.";
+  return what + " 실패했어요. (응답 번호 " + status + ")";
+}
+async function checkRepo(repo, token) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return "저장소 이름은 사용자이름/저장소이름 모양으로 적어 주세요.";
+  const r = await fetch("https://api.github.com/repos/" + repo, { headers: ghHeaders(token) });
+  if (!r.ok) return ghError(r.status, "저장소 확인에");
+  const info = await r.json();
+  if (!info.private) return "공개 저장소예요. 음성 파일이 공개되니 비공개 저장소를 써 주세요.";
+  const w = await fetch("https://api.github.com/repos/" + repo + "/contents/.github/workflows/transcribe.yml", { headers: ghHeaders(token) });
+  if (!w.ok) return "저장소는 찾았지만 자동 실행 설정이 없어요. 변환 프로그램과 자동 실행 설정을 먼저 넣어 주세요.";
+  return "";
+}
+$("saveGithubBtn").onclick = async () => {
+  const repo = $("repoInput").value.trim();
+  const token = $("tokenInput").value.trim() || (localStorage.getItem("voiceGithubToken") || "");
+  if (!repo || !token) { toast("저장소와 열쇠를 모두 넣어 주세요"); return; }
+  toast("확인하는 중이에요");
+  try {
+    const problem = await checkRepo(repo, token);
+    if (problem) { setProgress(0, problem); toast("설정을 확인해 주세요"); return; }
+  } catch (e) { setProgress(0, "인터넷 연결을 확인해 주세요."); return; }
+  localStorage.setItem("voiceGithubRepo", repo);
+  localStorage.setItem("voiceGithubToken", token);
+  $("tokenInput").value = ""; toast("저장했고 확인까지 끝났어요");
+};
+$("clearGithubBtn").onclick = () => { localStorage.removeItem("voiceGithubToken"); $("tokenInput").value = ""; toast("열쇠를 지웠어요"); };
+$("repoInput").value = localStorage.getItem("voiceGithubRepo") || "";
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1]);
+    r.onerror = reject; r.readAsDataURL(file);
+  });
+}
+async function waitResult(repo, token, id, title, duration) {
+  const headers = ghHeaders(token);
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 10000));
+    setProgress(30 + Math.min(65, i * 2), "깃허브에서 글자로 바꾸는 중이에요. " + ((i + 1) * 10) + "초 지났어요. 화면을 닫아도 다시 열면 이어서 확인할 수 있어요.");
+    const res = await fetch("https://api.github.com/repos/" + repo + "/contents/results/" + id + ".json", { headers });
+    if (res.status === 404) continue;
+    if (!res.ok) throw new Error(ghError(res.status, "결과 확인에"));
+    const data = await res.json();
+    const out = JSON.parse(decodeURIComponent(escape(atob(data.content.replace(/\n/g, "")))));
+    localStorage.removeItem("voicePending"); renderPending();
+    if (out.error) { toast(out.error); setProgress(0, out.error); return; }
+    addUsage(out.duration || duration || 0);
+    setProgress(100, "끝났어요.");
+    openResult(out.text, title);
+    return;
+  }
+  setProgress(0, "시간이 오래 걸려요. 아래 다시 확인하기 버튼으로 이어서 확인할 수 있어요.");
+  renderPending();
+}
+function renderPending() {
+  let pending = null;
+  try { pending = JSON.parse(localStorage.getItem("voicePending")); } catch (e) {}
+  $("pendingRow").classList.toggle("hidden", !pending);
+}
+$("pendingBtn").onclick = async () => {
+  let pending = null;
+  try { pending = JSON.parse(localStorage.getItem("voicePending")); } catch (e) {}
+  const token = (localStorage.getItem("voiceGithubToken") || "").trim();
+  if (!pending || !token) { toast("기다리던 결과가 없거나 열쇠가 없어요"); return; }
+  setProgress(30, "기다리던 결과를 확인하는 중이에요.");
+  try { await waitResult(pending.repo, token, pending.id, pending.title, pending.duration); }
+  catch (e) { setProgress(0, e.message); }
+};
+async function runOnGithub() {
+  const repo = (localStorage.getItem("voiceGithubRepo") || "").trim();
+  const token = (localStorage.getItem("voiceGithubToken") || "").trim();
+  if (!repo || !token) { toast("내 깃허브 설정을 먼저 저장해 주세요"); return; }
+  setProgress(5, "저장소가 비공개인지 확인하는 중이에요.");
+  const problem = await checkRepo(repo, token);
+  if (problem) { setProgress(0, problem); toast("설정을 확인해 주세요"); return; }
+  const rawExt = (chosenFile.name.match(/\.[^.]+$/) || [".mp3"])[0].toLowerCase();
+  const ext = [".mp3", ".m4a", ".wav", ".webm", ".ogg", ".aac", ".flac"].includes(rawExt) ? rawExt : ".mp3";
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const title = chosenFile.name.replace(/\.[^.]+$/, "");
+  setProgress(10, "내 깃허브로 파일을 보내는 중이에요.");
+  const up = await fetch("https://api.github.com/repos/" + repo + "/contents/uploads/" + id + ext, {
+    method: "PUT", headers: ghHeaders(token),
+    body: JSON.stringify({ message: "음성 파일 " + id, content: await fileToBase64(chosenFile) })
+  });
+  if (!up.ok) throw new Error(ghError(up.status, "파일 올리기에"));
+  localStorage.setItem("voicePending", JSON.stringify({ repo, id, title, duration: chosenDuration }));
+  renderPending();
+  setProgress(30, "깃허브에서 글자로 바꾸는 중이에요. 보통 1~3분 걸려요.");
+  await waitResult(repo, token, id, title, chosenDuration);
+}
+
+$("startBtn").onclick = async () => {
+  if (!chosenFile || busy) return;
+  if (chosenDuration > 180) {
+    toast("파일 하나는 최대 3분까지예요");
+    setProgress(0, "이 파일은 " + fmtTime(chosenDuration) + "이라 최대 3분을 넘어요. 3분 이하로 잘라서 올려 주세요.");
+    return;
+  }
+  if (chosenDuration > 0 && usedToday() + chosenDuration > DAILY_LIMIT) {
+    toast("오늘 남은 길이는 " + fmtTime(Math.max(0, DAILY_LIMIT - usedToday())) + "예요");
+    setProgress(0, "하루 총 300분을 넘겨서 이 파일은 오늘 쓸 수 없어요. 남은 길이: " + fmtTime(Math.max(0, DAILY_LIMIT - usedToday())));
+    return;
+  }
+  busy = true; $("startBtn").disabled = true; $("startBtn").textContent = "바꾸는 중이에요";
+  try {
+    if (where === "github") { await runOnGithub(); return; }
+    setProgress(1, "파일을 읽는 중이에요.");
+    const { samples, duration } = await decodeTo16k(chosenFile);
+    if (duration > 180) { toast("파일 하나는 최대 3분까지예요"); return; }
+    const transcriber = await getTranscriber();
+    setProgress(95, "글자로 바꾸는 중이에요. 파일 길이 " + fmtTime(duration) + ", 화면을 끄지 말고 기다려 주세요.");
+    const out = await transcriber(samples, { language: "korean", task: "transcribe", chunk_length_s: 30, stride_length_s: 5 });
+    const text = (out && out.text ? out.text : "").trim();
+    setProgress(100, "끝났어요.");
+    if (!text) { toast("말소리를 찾지 못했어요. 다른 파일을 올려 보세요"); return; }
+    addUsage(duration);
+    openResult(text, chosenFile.name.replace(/\.[^.]+$/, ""));
+  } catch (e) {
+    console.error(e);
+    setProgress(0, (e && e.message && /[가-힣]/.test(e.message)) ? e.message : "바꾸지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 파일 형식이 안 맞을 수도 있어요.");
+    toast("변환에 실패했어요");
+    transcriberPromise = null; loadedModel = "";
+  } finally {
+    busy = false; $("startBtn").disabled = false; $("startBtn").textContent = "글자로 바꾸고 요약하기";
+  }
+};
+
+/* ---------- 나머지 버튼 ---------- */
+$("exampleBtn").onclick = () => openResult(
+  "오늘 회의에서는 다음 달 출시 일정을 정하기로 했습니다. 개발 담당은 금요일까지 핵심 기능을 마무리해야 합니다. 디자인 시안은 내일 오전까지 공유해 주세요. 가격은 무료로 시작하고 나중에 유료 기능을 붙이는 것으로 결정했습니다. 마케팅 담당은 출시 전에 소개 글을 작성해야 합니다. 다음 회의는 다음 주 월요일 오전 열 시에 하기로 확정했습니다.",
+  "예시 회의");
+$("pasteBtn").onclick = async () => {
+  let text = "";
+  try { text = await navigator.clipboard.readText(); } catch (e) {}
+  if (!text) text = prompt("요약할 글자를 붙여넣어 주세요") || "";
+  if (text.trim()) openResult(text.trim(), "붙여넣은 글");
+};
+$("searchBtn").onclick = () => { $("searchBox").classList.toggle("hidden"); $("searchInput").focus(); };
+$("searchInput").oninput = (e) => renderList(e.target.value.trim());
+$("homeBtn").onclick = () => { show("homeView"); renderList(""); };
+document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
+  current.form = b.dataset.form;
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  summarize();
+});
+$("reSummarizeBtn").onclick = () => { summarize(); toast("다시 요약했어요"); };
+$("copyBtn").onclick = async () => {
+  try { await navigator.clipboard.writeText(resultText()); toast("복사했어요"); }
+  catch (e) { toast("복사가 막혔어요. 글자를 길게 눌러 복사해 주세요"); }
+};
+$("downloadBtn").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([resultText()], { type: "text/plain;charset=utf-8" }));
+  a.download = "음성파일요약.txt"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+};
+$("saveBtn").onclick = () => {
+  const r = summarize();
+  const now = new Date();
+  const date = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0") + " " + String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  const title = current.title || ((r.kw.slice(0, 3).join(" ") || "음성 기록") + " 기록");
+  const list = loadRecords();
+  if (list.some((x) => x.text === current.text && x.title === title)) { toast("이미 저장한 기록이에요"); return; }
+  list.unshift({ id: Date.now(), title, date, text: current.text, summary: r.one });
+  if (saveRecords(list)) toast("저장했어요. 첫 화면 목록에서 볼 수 있어요");
+};
+renderList(""); renderUsage(); renderPending();
+</script>
+</body>
+</html>
