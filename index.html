@@ -59,7 +59,7 @@
   <!-- 첫 화면: 파일 받기 -->
   <div id="homeView">
     <header><h1>음성 파일 요약</h1><button class="small-btn" id="pasteBtn">글자 붙여넣기</button></header>
-    <div class="notice">누구나 쓸 수 있는 음성 파일 요약이에요. 로그인도 설정도 없어요. 음성 파일을 올리면 글자로 바꾸고 핵심 내용과 결정 사항과 할 일을 정리해 드려요.<br><b>파일 하나는 최대 3분, 하루 총길이는 최대 300분</b>까지 쓸 수 있어요. 연습이 끝나면 하루 총 30분으로 줄일 거예요. 아래에서 바로 변환하면 이 기기 안에서만 처리돼요. 깃에서 계산하기를 누르면 깃허브 게시글에 파일을 붙이는 화면으로 가고, 깃 컴퓨터가 변환해 댓글로 결과를 달아 줘요. 그쪽은 깃허브 로그인이 필요하고 파일과 결과가 공개돼요.</div>
+    <div class="notice">음성 파일을 올리면 글자로 바꾸고 핵심 내용과 결정 사항과 할 일을 정리해 드려요.<br><b>파일 하나는 최대 3분, 하루 총길이는 최대 300분</b>까지 쓸 수 있어요. 연습이 끝나면 하루 총 30분으로 줄일 거예요.<br>바로 변환하면 이 기기 안에서만 처리돼요. 깃으로 처리하면 파일이 비공개 폴더로 가서 깃 컴퓨터가 처리하고, 요약이 끝나면 음성 파일은 바로 지워져요. 깃 처리는 나 혼자 쓰는 기능이라 키를 직접 입력해야 해요.</div>
     <div class="file-info" id="usageInfo"></div>
 
     <div class="drop" id="drop">
@@ -75,7 +75,16 @@
     </div>
     <button id="startBtn" disabled>파일을 먼저 골라 주세요</button>
     <div class="row-btns">
-      <button id="gitBtn">깃에서 계산하기 (깃허브 로그인 필요)</button>
+      <button id="gitBtn">깃으로 처리하기</button>
+    </div>
+    <div id="gitBox" class="hidden" style="margin-top:12px">
+      <div class="notice">키는 이 기기 안에만 저장돼요. 앱 파일에는 들어가지 않아요.<br>
+      키가 없으면 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">여기서 키 만들기</a>를 눌러, 저장소는 voice-file-summary-private 하나만 고르고, 파일 읽기와 쓰기만 허용해서 만들어 주세요.</div>
+      <input type="password" id="gitKey" placeholder="키를 붙여넣어 주세요" autocomplete="off" style="width:100%;padding:13px;border:1px solid #ccc;border-radius:10px;font-size:15px;margin-top:10px">
+      <div class="row-btns">
+        <button id="gitStartBtn">키 저장하고 깃으로 처리</button>
+        <button id="gitKeyDeleteBtn">저장한 키 지우기</button>
+      </div>
     </div>
     <div class="progress-wrap hidden" id="progressWrap">
       <div class="bar"><div id="progressBar"></div></div>
@@ -394,7 +403,59 @@ $("saveBtn").onclick = () => {
   list.unshift({ id: Date.now(), title, date, text: current.text, summary: r.one });
   if (saveRecords(list)) toast("저장했어요. 첫 화면 목록에서 볼 수 있어요");
 };
-$("gitBtn").onclick = () => { window.open("https://github.com/sisa27757/voice-file-summary/issues/new?template=voice-summary.yml", "_blank"); };
+/* ---------- 깃으로 처리하기 (나 혼자 쓰는 기능) ---------- */
+const GIT_REPO = "sisa27757/voice-file-summary-private";
+function gitHeaders(key) { return { "Authorization": "Bearer " + key, "Accept": "application/vnd.github+json", "Content-Type": "application/json" }; }
+$("gitBtn").onclick = () => {
+  $("gitBox").classList.toggle("hidden");
+  const saved = localStorage.getItem("voiceGitKey") || "";
+  if (saved) $("gitKey").placeholder = "키가 저장돼 있어요. 바꾸려면 새로 붙여넣어 주세요";
+};
+$("gitKeyDeleteBtn").onclick = () => { localStorage.removeItem("voiceGitKey"); $("gitKey").value = ""; $("gitKey").placeholder = "키를 붙여넣어 주세요"; toast("저장한 키를 지웠어요"); };
+$("gitStartBtn").onclick = async () => {
+  if (!chosenFile || busy) { toast("파일을 먼저 골라 주세요"); return; }
+  if (chosenDuration > 180) { toast("파일 하나는 최대 3분까지예요"); return; }
+  if (chosenDuration > 0 && usedToday() + chosenDuration > DAILY_LIMIT) { toast("오늘 남은 길이를 넘어요"); return; }
+  let key = $("gitKey").value.trim() || localStorage.getItem("voiceGitKey") || "";
+  if (!key) { toast("키를 먼저 입력해 주세요"); return; }
+  localStorage.setItem("voiceGitKey", key);
+  busy = true; $("gitStartBtn").disabled = true;
+  try {
+    setProgress(5, "깃으로 파일을 보내는 중이에요.");
+    const ext = (chosenFile.name.match(/\.(mp3|m4a|wav|webm|ogg|aac|flac)$/i) || [null, "mp3"])[1].toLowerCase();
+    const stem = "voice-" + Date.now();
+    const bytes = new Uint8Array(await chosenFile.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+    const up = await fetch("https://api.github.com/repos/" + GIT_REPO + "/contents/uploads/" + stem + "." + ext, {
+      method: "PUT", headers: gitHeaders(key),
+      body: JSON.stringify({ message: "음성 파일 올리기", content: btoa(binary) })
+    });
+    if (!up.ok) throw new Error(up.status === 401 || up.status === 403 ? "키가 맞지 않거나 권한이 없어요. 키를 확인해 주세요." : "파일을 보내지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+    setProgress(20, "깃 컴퓨터가 처리하는 중이에요. 보통 1~3분 걸려요. 화면을 끄지 말고 기다려 주세요.");
+    const started = Date.now();
+    while (Date.now() - started < 10 * 60 * 1000) {
+      await new Promise((r) => setTimeout(r, 10000));
+      const res = await fetch("https://api.github.com/repos/" + GIT_REPO + "/contents/results/" + stem + ".json", { headers: gitHeaders(key) });
+      if (res.status === 404) { setProgress(20 + Math.min(70, (Date.now() - started) / 1000), "깃 컴퓨터가 처리하는 중이에요. " + Math.round((Date.now() - started) / 1000) + "초 지났어요."); continue; }
+      if (!res.ok) throw new Error("결과를 읽지 못했어요. 키 권한을 확인해 주세요.");
+      const data = await res.json();
+      const result = JSON.parse(decodeURIComponent(escape(atob(data.content.replace(/\n/g, "")))));
+      if (result.error) { setProgress(0, result.error); toast("깃 처리에 실패했어요"); return; }
+      setProgress(100, "끝났어요. 음성 파일은 지워졌어요.");
+      if (chosenDuration > 0) addUsage(chosenDuration);
+      openResult(result.text, chosenFile.name.replace(/\.[^.]+$/, ""));
+      return;
+    }
+    setProgress(0, "10분이 지나도 결과가 안 왔어요. 잠시 뒤 다시 눌러 주세요.");
+  } catch (e) {
+    console.error(e);
+    setProgress(0, (e && e.message && /[가-힣]/.test(e.message)) ? e.message : "깃 처리에 실패했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+    toast("깃 처리에 실패했어요");
+  } finally {
+    busy = false; $("gitStartBtn").disabled = false;
+  }
+};
 renderList(""); renderUsage();
 </script>
 </body>
