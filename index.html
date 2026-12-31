@@ -59,7 +59,7 @@
   <!-- 첫 화면: 파일 받기 -->
   <div id="homeView">
     <header><h1>음성 파일 요약</h1><button class="small-btn" id="pasteBtn">글자 붙여넣기</button></header>
-    <div class="notice">누구나 쓸 수 있는 음성 파일 요약이에요. 로그인도 설정도 없어요. 음성 파일을 올리면 글자로 바꾸고 핵심 내용과 결정 사항과 할 일을 정리해 드려요.<br><b>파일 하나는 최대 3분, 하루 총길이는 최대 300분</b>까지 쓸 수 있어요. 연습이 끝나면 하루 총 30분으로 줄일 거예요. 파일은 이 기기 안에서만 처리되고 밖으로 나가지 않아요. 처음 한 번만 변환 프로그램을 내려받아요.</div>
+    <div class="notice">누구나 쓸 수 있는 음성 파일 요약이에요. 로그인도 설정도 없어요. 음성 파일을 올리면 글자로 바꾸고 핵심 내용과 결정 사항과 할 일을 정리해 드려요.<br><b>파일 하나는 최대 3분, 하루 총길이는 최대 300분</b>까지 쓸 수 있어요. 연습이 끝나면 하루 총 30분으로 줄일 거예요. 아래에서 바로 변환하면 이 기기 안에서만 처리돼요. 깃에서 계산하기를 누르면 깃허브 게시글에 파일을 붙이는 화면으로 가고, 깃 컴퓨터가 변환해 댓글로 결과를 달아 줘요. 그쪽은 깃허브 로그인이 필요하고 파일과 결과가 공개돼요.</div>
     <div class="file-info" id="usageInfo"></div>
 
     <div class="drop" id="drop">
@@ -74,6 +74,9 @@
       <button id="modeAccurate" class="on">정확한 변환<small>처음 약 80메가바이트 내려받기</small></button>
     </div>
     <button id="startBtn" disabled>파일을 먼저 골라 주세요</button>
+    <div class="row-btns">
+      <button id="gitBtn">깃에서 계산하기 (깃허브 로그인 필요)</button>
+    </div>
     <div class="progress-wrap hidden" id="progressWrap">
       <div class="bar"><div id="progressBar"></div></div>
       <div id="progressText"></div>
@@ -391,6 +394,7 @@ $("saveBtn").onclick = () => {
   list.unshift({ id: Date.now(), title, date, text: current.text, summary: r.one });
   if (saveRecords(list)) toast("저장했어요. 첫 화면 목록에서 볼 수 있어요");
 };
+$("gitBtn").onclick = () => { window.open("https://github.com/sisa27757/voice-file-summary/issues/new?template=voice-summary.yml", "_blank"); };
 renderList(""); renderUsage();
 </script>
 </body>
