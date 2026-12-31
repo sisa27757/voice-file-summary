@@ -59,7 +59,7 @@
   <!-- 첫 화면: 파일 받기 -->
   <div id="homeView">
     <header><h1>음성 파일 요약</h1><button class="small-btn" id="pasteBtn">글자 붙여넣기</button></header>
-    <div class="notice">개인용 음성 파일 요약이에요. 음성 파일을 올리면 글자로 바꾸고 핵심 내용과 결정 사항과 할 일을 정리해 드려요.<br><b>파일 하나는 최대 3분, 하루 총길이는 최대 300분</b>까지 쓸 수 있어요. 연습이 끝나면 하루 총 30분으로 줄일 거예요. 내 깃허브에서 처리하면 휴대폰보다 빠르고, 이 기기에서 처리하면 파일이 밖으로 나가지 않아요.</div>
+    <div class="notice">개인용 음성 파일 요약이에요. 음성 파일을 올리면 글자로 바꾸고 핵심 내용과 결정 사항과 할 일을 정리해 드려요.<br><b>파일 하나는 최대 3분, 하루 총길이는 최대 300분</b>까지 쓸 수 있어요. 연습이 끝나면 하루 총 30분으로 줄일 거예요. 파일은 이 기기 안에서만 처리되고 밖으로 나가지 않아요. 처음 한 번만 변환 프로그램을 내려받아요.</div>
     <div class="file-info" id="usageInfo"></div>
 
     <div class="drop" id="drop">
@@ -69,21 +69,9 @@
     <input type="file" id="fileInput" accept="audio/*,.mp3,.m4a,.wav,.webm,.ogg,.aac,.flac" class="hidden">
     <div id="fileInfo" class="file-info hidden"></div>
 
-    <div class="mode hidden" id="modeRow">
+    <div class="mode" id="modeRow">
       <button id="modeFast">빠른 변환<small>처음 약 40메가바이트 내려받기</small></button>
       <button id="modeAccurate" class="on">정확한 변환<small>처음 약 80메가바이트 내려받기</small></button>
-    </div>
-    <div class="mode">
-      <button id="whereGithub" class="on">내 깃허브에서 처리<small>빠름 · 개인용</small></button>
-      <button id="whereDevice">이 기기에서 처리<small>느림 · 파일이 안 나감</small></button>
-    </div>
-    <div id="githubBox" class="card">
-      <h3>내 깃허브 설정 (처음 한 번만)</h3>
-      <div class="body" style="font-size:13px;margin-bottom:10px">비공개 저장소와 변환 프로그램은 이미 준비돼 있어요. 남은 건 열쇠 하나예요.<br>열쇠는 이 앱이 내 비공개 저장소에 음성 파일을 올리고 결과를 가져올 때 쓰는 비밀번호 같은 거예요. 깃허브에서 그 저장소 하나에만 쓸 수 있게 만들어 아래 칸에 넣으면 돼요. 열쇠는 이 기기 안에만 저장돼요.</div>
-      <input type="text" id="repoInput" placeholder="저장소 (예: sisa27757/voice-summary)" style="margin-bottom:9px">
-      <input type="password" id="tokenInput" placeholder="깃허브 열쇠" style="width:100%;border:1px solid #d9d9d9;border-radius:10px;padding:12px;font-size:15px;font-family:inherit;margin-bottom:9px">
-      <button class="small-btn" id="saveGithubBtn" style="width:100%;padding:12px 0">설정 저장하고 확인하기</button>
-      <button class="small-btn" id="clearGithubBtn" style="width:100%;padding:12px 0;margin-top:8px">열쇠 지우기</button>
     </div>
     <button id="startBtn" disabled>파일을 먼저 골라 주세요</button>
     <div class="progress-wrap hidden" id="progressWrap">
@@ -91,9 +79,6 @@
       <div id="progressText"></div>
     </div>
 
-    <div class="row-btns hidden" id="pendingRow">
-      <button id="pendingBtn">기다리던 결과 다시 확인하기</button>
-    </div>
     <div class="row-btns">
       <button id="exampleBtn">예시 보기</button>
       <button id="searchBtn">기록 검색</button>
@@ -260,7 +245,7 @@ function resultText() {
 }
 
 /* ---------- 파일 받기 ---------- */
-let chosenFile = null, chosenUrl = null, mode = "accurate", busy = false, where = "github", chosenDuration = 0;
+let chosenFile = null, chosenUrl = null, mode = "accurate", busy = false, chosenDuration = 0;
 const DAILY_LIMIT = 300 * 60; // 하루 총 300분
 function todayKey() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function usedToday() { try { const u = JSON.parse(localStorage.getItem("voiceDailyUsage")) || {}; return u.date === todayKey() ? (u.seconds || 0) : 0; } catch (e) { return 0; } }
@@ -333,106 +318,6 @@ async function getTranscriber() {
   return transcriberPromise;
 }
 
-$("whereGithub").onclick = () => { where = "github"; $("whereGithub").classList.add("on"); $("whereDevice").classList.remove("on"); $("githubBox").classList.remove("hidden"); $("modeRow").classList.add("hidden"); };
-$("whereDevice").onclick = () => { where = "device"; $("whereDevice").classList.add("on"); $("whereGithub").classList.remove("on"); $("githubBox").classList.add("hidden"); $("modeRow").classList.remove("hidden"); };
-function ghHeaders(token) { return { "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "Content-Type": "application/json" }; }
-function ghError(status, what) {
-  if (status === 401) return what + " 열쇠가 틀렸거나 만료됐어요. 열쇠를 다시 만들어 넣어 주세요.";
-  if (status === 403) return what + " 권한이 없어요. 열쇠 권한이 이 저장소의 내용 읽기·쓰기로 돼 있는지 확인해 주세요.";
-  if (status === 404) return what + " 저장소를 찾지 못했어요. 저장소 이름과 열쇠가 맞는지 확인해 주세요.";
-  if (status === 422) return what + " 파일이 너무 크거나 이름이 겹쳐요.";
-  return what + " 실패했어요. (응답 번호 " + status + ")";
-}
-async function checkRepo(repo, token) {
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return "저장소 이름은 사용자이름/저장소이름 모양으로 적어 주세요.";
-  const r = await fetch("https://api.github.com/repos/" + repo, { headers: ghHeaders(token) });
-  if (!r.ok) return ghError(r.status, "저장소 확인에");
-  const info = await r.json();
-  if (!info.private) return "공개 저장소예요. 음성 파일이 공개되니 비공개 저장소를 써 주세요.";
-  const w = await fetch("https://api.github.com/repos/" + repo + "/contents/.github/workflows/transcribe.yml", { headers: ghHeaders(token) });
-  if (!w.ok) return "저장소는 찾았지만 자동 실행 설정이 없어요. 변환 프로그램과 자동 실행 설정을 먼저 넣어 주세요.";
-  return "";
-}
-$("saveGithubBtn").onclick = async () => {
-  const repo = $("repoInput").value.trim();
-  const token = $("tokenInput").value.trim() || (localStorage.getItem("voiceGithubToken") || "");
-  if (!repo || !token) { toast("저장소와 열쇠를 모두 넣어 주세요"); return; }
-  toast("확인하는 중이에요");
-  try {
-    const problem = await checkRepo(repo, token);
-    if (problem) { setProgress(0, problem); toast("설정을 확인해 주세요"); return; }
-  } catch (e) { setProgress(0, "인터넷 연결을 확인해 주세요."); return; }
-  localStorage.setItem("voiceGithubRepo", repo);
-  localStorage.setItem("voiceGithubToken", token);
-  $("tokenInput").value = ""; toast("저장했고 확인까지 끝났어요");
-};
-$("clearGithubBtn").onclick = () => { localStorage.removeItem("voiceGithubToken"); $("tokenInput").value = ""; toast("열쇠를 지웠어요"); };
-$("repoInput").value = localStorage.getItem("voiceGithubRepo") || "sisa27757/voice-file-summary-private";
-
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result).split(",")[1]);
-    r.onerror = reject; r.readAsDataURL(file);
-  });
-}
-async function waitResult(repo, token, id, title, duration) {
-  const headers = ghHeaders(token);
-  for (let i = 0; i < 60; i++) {
-    await new Promise((r) => setTimeout(r, 10000));
-    setProgress(30 + Math.min(65, i * 2), "깃허브에서 글자로 바꾸는 중이에요. " + ((i + 1) * 10) + "초 지났어요. 화면을 닫아도 다시 열면 이어서 확인할 수 있어요.");
-    const res = await fetch("https://api.github.com/repos/" + repo + "/contents/results/" + id + ".json", { headers });
-    if (res.status === 404) continue;
-    if (!res.ok) throw new Error(ghError(res.status, "결과 확인에"));
-    const data = await res.json();
-    const out = JSON.parse(decodeURIComponent(escape(atob(data.content.replace(/\n/g, "")))));
-    localStorage.removeItem("voicePending"); renderPending();
-    if (out.error) { toast(out.error); setProgress(0, out.error); return; }
-    addUsage(out.duration || duration || 0);
-    setProgress(100, "끝났어요.");
-    openResult(out.text, title);
-    return;
-  }
-  setProgress(0, "시간이 오래 걸려요. 아래 다시 확인하기 버튼으로 이어서 확인할 수 있어요.");
-  renderPending();
-}
-function renderPending() {
-  let pending = null;
-  try { pending = JSON.parse(localStorage.getItem("voicePending")); } catch (e) {}
-  $("pendingRow").classList.toggle("hidden", !pending);
-}
-$("pendingBtn").onclick = async () => {
-  let pending = null;
-  try { pending = JSON.parse(localStorage.getItem("voicePending")); } catch (e) {}
-  const token = (localStorage.getItem("voiceGithubToken") || "").trim();
-  if (!pending || !token) { toast("기다리던 결과가 없거나 열쇠가 없어요"); return; }
-  setProgress(30, "기다리던 결과를 확인하는 중이에요.");
-  try { await waitResult(pending.repo, token, pending.id, pending.title, pending.duration); }
-  catch (e) { setProgress(0, e.message); }
-};
-async function runOnGithub() {
-  const repo = (localStorage.getItem("voiceGithubRepo") || "").trim();
-  const token = (localStorage.getItem("voiceGithubToken") || "").trim();
-  if (!repo || !token) { toast("내 깃허브 설정을 먼저 저장해 주세요"); return; }
-  setProgress(5, "저장소가 비공개인지 확인하는 중이에요.");
-  const problem = await checkRepo(repo, token);
-  if (problem) { setProgress(0, problem); toast("설정을 확인해 주세요"); return; }
-  const rawExt = (chosenFile.name.match(/\.[^.]+$/) || [".mp3"])[0].toLowerCase();
-  const ext = [".mp3", ".m4a", ".wav", ".webm", ".ogg", ".aac", ".flac"].includes(rawExt) ? rawExt : ".mp3";
-  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const title = chosenFile.name.replace(/\.[^.]+$/, "");
-  setProgress(10, "내 깃허브로 파일을 보내는 중이에요.");
-  const up = await fetch("https://api.github.com/repos/" + repo + "/contents/uploads/" + id + ext, {
-    method: "PUT", headers: ghHeaders(token),
-    body: JSON.stringify({ message: "음성 파일 " + id, content: await fileToBase64(chosenFile) })
-  });
-  if (!up.ok) throw new Error(ghError(up.status, "파일 올리기에"));
-  localStorage.setItem("voicePending", JSON.stringify({ repo, id, title, duration: chosenDuration }));
-  renderPending();
-  setProgress(30, "깃허브에서 글자로 바꾸는 중이에요. 보통 1~3분 걸려요.");
-  await waitResult(repo, token, id, title, chosenDuration);
-}
-
 $("startBtn").onclick = async () => {
   if (!chosenFile || busy) return;
   if (chosenDuration > 180) {
@@ -447,7 +332,6 @@ $("startBtn").onclick = async () => {
   }
   busy = true; $("startBtn").disabled = true; $("startBtn").textContent = "바꾸는 중이에요";
   try {
-    if (where === "github") { await runOnGithub(); return; }
     setProgress(1, "파일을 읽는 중이에요.");
     const { samples, duration } = await decodeTo16k(chosenFile);
     if (duration > 180) { toast("파일 하나는 최대 3분까지예요"); return; }
@@ -507,7 +391,7 @@ $("saveBtn").onclick = () => {
   list.unshift({ id: Date.now(), title, date, text: current.text, summary: r.one });
   if (saveRecords(list)) toast("저장했어요. 첫 화면 목록에서 볼 수 있어요");
 };
-renderList(""); renderUsage(); renderPending();
+renderList(""); renderUsage();
 </script>
 </body>
 </html>
